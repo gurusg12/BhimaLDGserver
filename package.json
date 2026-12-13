@@ -1,0 +1,26 @@
+{
+  "name": "bimaledger-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "BimaLedger multi-tenant LIC Agent Management SaaS backend API",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "NODE_ENV=production node server.js",
+    "init-db": "node scripts/initDb.js",
+    "backup": "node scripts/runBackup.js",
+    "lint": "node scripts/lint.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "better-sqlite3": "^13.2.0",
+    "cors": "^2.8.6",
+    "dotenv": "^17.2.3",
+    "express": "^4.21.2",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
+    "jsonwebtoken": "^9.0.3",
+    "zod": "^4.6.7"
+  }
+}
