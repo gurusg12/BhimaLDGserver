@@ -57,57 +57,10 @@ export function createApp() {
       'http://localhost:5173',
     ].filter(Boolean)
   );
-
+  // Allow requests from all origins
   app.use(
     cors({
-      // origin(origin, callback) {
-      //   // Allow requests without an Origin header
-      //   if (!origin) {
-      //     return callback(null, true);
-      //   }
-
-      //   const normalizedOrigin = origin.replace(/\/+$/, '');
-
-      //   if (allowedOrigins.has(normalizedOrigin)) {
-      //     return callback(null, true);
-      //   }
-
-      //   // Allow local development origins
-      //   try {
-      //     const parsed = new URL(normalizedOrigin);
-
-      //     if (
-      //       parsed.hostname === 'localhost' ||
-      //       parsed.hostname === '127.0.0.1'
-      //     ) {
-      //       return callback(null, true);
-      //     }
-      //   } catch {
-      //     return callback(new Error('Invalid request origin'));
-      //   }
-
-      //   return callback(new Error('Origin not allowed by CORS'));
-      // },
- 
-      origin(origin, callback) {
-  console.log('[CORS DEBUG]', {
-    receivedOrigin: origin,
-    allowedOrigins: [...allowedOrigins],
-    isAllowed: origin ? allowedOrigins.has(origin) : true,
-  });
-
-  if (!origin) {
-    return callback(null, true);
-  }
-
-  const normalizedOrigin = origin.replace(/\/+$/, '');
-
-  if (allowedOrigins.has(normalizedOrigin)) {
-    return callback(null, true);
-  }
-
-  return callback(new Error('Origin not allowed by CORS'));
-},
+      origin: true,
       credentials: true,
 
       methods: [
