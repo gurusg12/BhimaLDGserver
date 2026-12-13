@@ -28,46 +28,27 @@ export function createApp() {
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
 
-  // Security headers (frameguard disabled so preview iframe works cleanly)
+  // Security headers (cross-origin resource/embedder restrictions disabled for unrestricted API access)
   app.use(
     helmet({
       frameguard: false,
       contentSecurityPolicy: false,
       crossOriginEmbedderPolicy: false,
+      crossOriginResourcePolicy: false,
+      crossOriginOpenerPolicy: false,
     })
   );
 
-  // Strict CORS — never wildcard with credentials
-  const allowedOrigins = new Set(
-    [
-      ...env.CORS_ORIGIN.split(',').map((s) => s.trim()).filter(Boolean),
-      env.APP_URL,
-      `http://localhost:${env.PORT}`,
-      'http://localhost:5173',
-    ].filter(Boolean)
-  );
+  // Unrestricted CORS — allow requests from any origin, method, and header
+  const openCors = cors({
+    origin: true,
+    credentials: true,
+    methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    optionsSuccessStatus: 204,
+  });
 
-  app.use(
-    cors({
-      origin(origin, callback) {
-        if (!origin) return callback(null, true);
-        if (allowedOrigins.has(origin)) return callback(null, true);
-        // Allow same-host reverse-proxy origins (e.g. Cloud Run preview URLs)
-        try {
-          const parsed = new URL(origin);
-          if (parsed.hostname.endsWith('.run.app') || parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') {
-            return callback(null, true);
-          }
-        } catch {
-          return callback(null, false);
-        }
-        return callback(null, false);
-      },
-      credentials: true,
-      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
-    })
-  );
+  app.use(openCors);
+  app.options('*', openCors);
 
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: false, limit: '1mb' }));

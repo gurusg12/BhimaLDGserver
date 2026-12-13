@@ -25,9 +25,10 @@ const createNotificationSchema = z.object({
   queueDelivery: z.boolean().optional().default(true),
 });
 
-const whatsappLogSchema = z.object({
+const messageLogSchema = z.object({
   customerId: z.coerce.number().int().positive(),
   policyId: z.coerce.number().int().positive().optional().nullable(),
+  channel: z.enum(['whatsapp', 'sms']).default('whatsapp'),
   recipientPhone: z.string().trim().min(7).max(24),
   templateType: z.enum(['premium_due', 'overdue', 'portfolio', 'maturity', 'receipt', 'general']).default('premium_due'),
   title: z.string().trim().min(2).max(160),
@@ -166,10 +167,11 @@ router.get('/whatsapp-context/customer/:customerId', requirePermission(PERMISSIO
   }
 });
 
-router.post('/whatsapp-log', requirePermission(PERMISSIONS.NOTIFICATIONS_READ), validate(whatsappLogSchema), (req, res, next) => {
+function handleMessageLog(req, res, next) {
   try {
     const db = req.tenant.db;
     const b = req.body;
+    const channel = b.channel === 'sms' ? 'sms' : 'whatsapp';
     const cust = db.prepare('SELECT id, full_name, phone FROM customers WHERE id = ?').get(b.customerId);
     if (!cust) throw notFound('Customer not found');
 
@@ -185,11 +187,12 @@ router.post('/whatsapp-log', requirePermission(PERMISSIONS.NOTIFICATIONS_READ), 
     const tx = db.transaction(() => {
       const info = db.prepare(`
         INSERT INTO notifications (customer_id, policy_id, type, channel, title, message, status, due_date, read_at)
-        VALUES (?, ?, ?, 'whatsapp', ?, ?, 'read', ?, datetime('now'))
+        VALUES (?, ?, ?, ?, ?, ?, 'read', ?, datetime('now'))
       `).run(
         cust.id,
         b.policyId || null,
         notificationTypeMap[b.templateType] || 'general',
+        channel,
         b.title,
         b.message.slice(0, 1500),
         b.dueDate || ''
@@ -197,11 +200,12 @@ router.post('/whatsapp-log', requirePermission(PERMISSIONS.NOTIFICATIONS_READ), 
 
       db.prepare(`
         INSERT INTO notification_queue (notification_id, recipient_name, recipient_contact, channel, payload_json, scheduled_for, status, attempts, sent_at)
-        VALUES (?, ?, ?, 'whatsapp', ?, ?, 'sent', 1, datetime('now'))
+        VALUES (?, ?, ?, ?, ?, ?, 'sent', 1, datetime('now'))
       `).run(
         info.lastInsertRowid,
         cust.full_name,
         b.recipientPhone,
+        channel,
         JSON.stringify({ title: b.title, templateType: b.templateType, message: b.message }),
         b.dueDate || todayIsoDate()
       );
@@ -209,10 +213,11 @@ router.post('/whatsapp-log', requirePermission(PERMISSIONS.NOTIFICATIONS_READ), 
       logTenantAudit(db, {
         userId: req.tenant.user.id,
         userEmail: req.tenant.user.email,
-        action: 'WHATSAPP_REMINDER_SENT',
+        action: channel === 'sms' ? 'SMS_REMINDER_SENT' : 'WHATSAPP_REMINDER_SENT',
         entityType: 'customer',
         entityId: cust.id,
         details: {
+          channel,
           policyId: b.policyId || null,
           templateType: b.templateType,
           recipientPhone: b.recipientPhone,
@@ -223,11 +228,14 @@ router.post('/whatsapp-log', requirePermission(PERMISSIONS.NOTIFICATIONS_READ), 
       return db.prepare('SELECT * FROM notifications WHERE id = ?').get(info.lastInsertRowid);
     });
 
-    return sendSuccess(res, tx(), 'WhatsApp reminder logged', 201);
+    return sendSuccess(res, tx(), `${channel === 'sms' ? 'SMS' : 'WhatsApp'} reminder logged`, 201);
   } catch (err) {
     return next(err);
   }
-});
+}
+
+router.post('/whatsapp-log', requirePermission(PERMISSIONS.NOTIFICATIONS_READ), validate(messageLogSchema), handleMessageLog);
+router.post('/message-log', requirePermission(PERMISSIONS.NOTIFICATIONS_READ), validate(messageLogSchema), handleMessageLog);
 
 router.post('/', requirePermission(PERMISSIONS.NOTIFICATIONS_WRITE), validate(createNotificationSchema), (req, res, next) => {
   try {

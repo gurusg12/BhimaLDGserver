@@ -393,6 +393,23 @@ test('7. Transaction Rollback, Loans & Repayments, and CSV Exports', async () =>
   });
   assert.equal(waLog.status, 201);
   assert.equal(waLog.data.data.channel, 'whatsapp');
+
+  // Log SMS due reminder dispatch
+  const smsLog = await req('POST', '/api/notifications/message-log', {
+    token: firmAToken,
+    body: {
+      customerId: customerAId,
+      policyId: policyAId,
+      channel: 'sms',
+      recipientPhone: '+919820011223',
+      templateType: 'premium_due',
+      title: 'LIC Premium Due SMS — Policy 909887766',
+      message: 'LIC PREMIUM DUE: Policy 909887766 due on 15 Jan 2027. Payable: Rs 52,250.00.',
+      dueDate: '2027-01-15',
+    },
+  });
+  assert.equal(smsLog.status, 201);
+  assert.equal(smsLog.data.data.channel, 'sms');
 });
 
 test('8. Backup, Post-Backup Mutation, Restore, and Secure Logout Token Revocation', async () => {
